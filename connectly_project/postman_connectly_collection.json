@@ -1,0 +1,1477 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+    "name": "Connectly API \u2014 Complete (Auth, Posts, Feed, RBAC)",
+    "description": "# Connectly API \u2014 Postman collection\n\n**Base URL:** `{{baseUrl}}` (default `http://127.0.0.1:8000`)\n\n## Before you start\n1. `cd connectly_project` and run `python manage.py migrate` then `python manage.py runserver`.\n2. Run folders **01 \u2192 03 \u2192 04** in order on a fresh DB (or adjust variable values).\n3. **Google OAuth:** without `GOOGLE_OAUTH_CLIENT_ID` in the environment, the API decodes the JWT only (use `{{mockIdToken}}`). For production verification, set that env var to your OAuth Web Client ID.\n4. **Admin / RBAC (folder 06):** create an admin user first, e.g. `python manage.py shell`:\n   `from django.contrib.auth import get_user_model; from posts.models import UserProfile; u=get_user_model().objects.create_user('adminuser','admin@example.com','adminpass'); UserProfile.objects.filter(user=u).update(role='admin')`\n   Then set collection variables `usernameAdmin` / `passwordAdmin` and run **Login as admin**.\n\n## Variables\n`token`, `tokenUser2`, `tokenAdmin`, `userId`, `postId`, `postIdPrivate`, `commentId` are set automatically by tests where noted.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "connectly_demo",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "demoPass123",
+      "type": "string"
+    },
+    {
+      "key": "username2",
+      "value": "connectly_demo2",
+      "type": "string"
+    },
+    {
+      "key": "password2",
+      "value": "demoPass456",
+      "type": "string"
+    },
+    {
+      "key": "usernameAdmin",
+      "value": "adminuser",
+      "type": "string"
+    },
+    {
+      "key": "passwordAdmin",
+      "value": "adminpass",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenUser2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenAdmin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postIdPrivate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "commentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mockIdToken",
+      "value": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJzdWIiOiIxMjM0NTY3ODkiLCJlbWFpbCI6Imdvb2dsZWRlbW9AZ21haWwuY29tIiwibmFtZSI6IkRlbW8gVXNlciIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJhdWQiOiJZT1VSX0dPT0dMRV9DTElFTlRfSUQiLCJpYXQiOjEyMzQ1Njc4OTAsImV4cCI6OTk5OTk5OTk5OX0.fake",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Setup and authentication",
+      "description": "Register users, log in, optional Google OAuth, verify token.",
+      "item": [
+        {
+          "name": "1.1 Register user (primary)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/users/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "users",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{username}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "description": "Creates a Django user with a hashed password. Saves `userId` and expects `role`: user."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.id) { pm.collectionVariables.set('userId', String(j.id)); }",
+                  "    if (j.role !== 'user') { console.warn('Expected role user, got', j.role); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Login (password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "description": "Returns `token`, `id`, `email`, `role`. Saves `token`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.token) { pm.collectionVariables.set('token', j.token); }",
+                  "    if (j.id) { pm.collectionVariables.set('userId', String(j.id)); }",
+                  "    if (j.role) { pm.expect(j.role).to.be.a('string'); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Register second user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/users/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "users",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username2}}\",\n  \"email\": \"{{username2}}@example.com\",\n  \"password\": \"{{password2}}\"\n}"
+            },
+            "description": "Used for privacy tests (folder 06). Saves `userId2` on success."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.id) { pm.collectionVariables.set('userId2', String(j.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Login as user 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username2}}\",\n  \"password\": \"{{password2}}\"\n}"
+            },
+            "description": "Saves `tokenUser2`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.token) { pm.collectionVariables.set('tokenUser2', j.token); }",
+                  "    if (j.id) { pm.collectionVariables.set('userId2', String(j.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Google OAuth (mock id_token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/auth/google/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "auth",
+                "google",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_token\": \"{{mockIdToken}}\"\n}"
+            },
+            "description": "Overwrites `token` with OAuth token. Uses unsigned JWT if GOOGLE_OAUTH_CLIENT_ID is unset."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.token) { pm.collectionVariables.set('token', j.token); }",
+                  "    if (j.user && j.user.id) { pm.collectionVariables.set('userId', String(j.user.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Verify token (protected)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/protected/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "protected",
+                ""
+              ]
+            },
+            "description": "Should return 200 `Authenticated!` when `token` is set."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Users",
+      "description": "List accounts.",
+      "item": [
+        {
+          "name": "2.1 List all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/users/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "users",
+                ""
+              ]
+            },
+            "description": "Returns username, email, role for each user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Posts",
+      "description": "Create, list, read, update, delete (delete requires admin). Use `token` from user 1 unless noted.",
+      "item": [
+        {
+          "name": "3.1 Create post (text)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hello Connectly\",\n  \"content\": \"My first public post\",\n  \"post_type\": \"text\",\n  \"metadata\": {},\n  \"privacy\": \"public\"\n}"
+            },
+            "description": "Requires auth. Saves `postId`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.id) { pm.collectionVariables.set('postId', String(j.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Create post (image + metadata)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Image post\",\n  \"content\": \"Picture\",\n  \"post_type\": \"image\",\n  \"metadata\": {\n    \"file_size\": 102400\n  },\n  \"privacy\": \"public\"\n}"
+            },
+            "description": "Image posts require `file_size` in metadata."
+          },
+          "response": []
+        },
+        {
+          "name": "3.3 Create post (private)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Private note\",\n  \"content\": \"Only me and admins\",\n  \"post_type\": \"text\",\n  \"metadata\": {},\n  \"privacy\": \"private\"\n}"
+            },
+            "description": "Saves `postIdPrivate` for privacy tests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.id) { pm.collectionVariables.set('postIdPrivate', String(j.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Create post (factory endpoint)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/factory/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "factory",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"post_type\": \"video\",\n  \"title\": \"Factory video\",\n  \"content\": \"Clip\",\n  \"metadata\": {\n    \"duration\": 120\n  },\n  \"privacy\": \"public\"\n}"
+            },
+            "description": "Alternative factory route; returns `post_id` only (not full serializer)."
+          },
+          "response": []
+        },
+        {
+          "name": "3.5 List posts (privacy-filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "description": "Unauthenticated: public only. With `Authorization`: public + your private."
+          },
+          "response": []
+        },
+        {
+          "name": "3.6 List posts as authenticated user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "description": "Include your private posts in the list."
+          },
+          "response": []
+        },
+        {
+          "name": "3.7 Get post detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                ""
+              ]
+            },
+            "description": "No auth required for public posts."
+          },
+          "response": []
+        },
+        {
+          "name": "3.8 Update post (author)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Updated via Postman\"\n}"
+            },
+            "description": "Author or admin can update."
+          },
+          "response": []
+        },
+        {
+          "name": "3.9 Delete post (admin only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                ""
+              ]
+            },
+            "description": "Set `tokenAdmin` after creating an admin user (see collection description). Expect 204."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - News feed",
+      "description": "Pagination, filters, search, sort. Public feed is cached per query + user.",
+      "item": [
+        {
+          "name": "4.1 Feed \u2014 default",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ]
+            },
+            "description": "page=1, page_size=10 by default."
+          },
+          "response": []
+        },
+        {
+          "name": "4.2 Feed \u2014 pagination page 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?page=1&page_size=2&sort_by=created_at",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "2"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "created_at"
+                }
+              ]
+            },
+            "description": "Two items per page."
+          },
+          "response": []
+        },
+        {
+          "name": "4.3 Feed \u2014 pagination page 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?page=2&page_size=2&sort_by=created_at",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "page_size",
+                  "value": "2"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "created_at"
+                }
+              ]
+            },
+            "description": "Use when total posts > 2."
+          },
+          "response": []
+        },
+        {
+          "name": "4.4 Feed \u2014 filter post_type",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?post_type=text",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "post_type",
+                  "value": "text"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.5 Feed \u2014 filter author_id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?author_id=%7B%7BuserId%7D%7D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "author_id",
+                  "value": "{{userId}}"
+                }
+              ]
+            },
+            "description": "Replace with real user id if empty."
+          },
+          "response": []
+        },
+        {
+          "name": "4.6 Feed \u2014 date range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?date_from=2020-01-01&date_to=2030-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2020-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2030-12-31"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.7 Feed \u2014 search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?search=Connectly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Connectly"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.8 Feed \u2014 sort by likes_count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?sort_by=likes_count&page_size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "sort_by",
+                  "value": "likes_count"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.9 Feed \u2014 combined",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?post_type=text%2Cvideo&sort_by=created_at&page=1&page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "post_type",
+                  "value": "text,video"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "created_at"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "4.10 Feed \u2014 authenticated (see own private)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ]
+            },
+            "description": "Private posts you authored appear in results."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Likes and comments",
+      "description": "Uses `postId` from folder 03.",
+      "item": [
+        {
+          "name": "5.1 Like post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/like/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                "like",
+                ""
+              ]
+            },
+            "description": "Use `token` or `tokenUser2`. Idempotent second call returns 200."
+          },
+          "response": []
+        },
+        {
+          "name": "5.2 Comment on post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/comment/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                "comment",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Great post!\"\n}"
+            },
+            "description": "Saves `commentId` on 201."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.id) { pm.collectionVariables.set('commentId', String(j.id)); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 List comments for post",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/comments/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                "comments",
+                ""
+              ]
+            },
+            "description": "Public if post is public."
+          },
+          "response": []
+        },
+        {
+          "name": "5.4 List all comments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/comments/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "comments",
+                ""
+              ]
+            },
+            "description": "All comments in DB."
+          },
+          "response": []
+        },
+        {
+          "name": "5.5 Delete comment (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{tokenAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/comments/{{commentId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "comments",
+                "{{commentId}}",
+                ""
+              ]
+            },
+            "description": "Requires admin `tokenAdmin`. Expect 204."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - RBAC and privacy",
+      "description": "Run 1.3\u20131.4 first for user2. Create private post (3.3) as user1, then re-login user1 (1.2) so `token` is user1.",
+      "item": [
+        {
+          "name": "6.1 Login as admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usernameAdmin}}\",\n  \"password\": \"{{passwordAdmin}}\"\n}"
+            },
+            "description": "Create admin user via shell first (see collection description). Saves `tokenAdmin`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.token) { pm.collectionVariables.set('tokenAdmin', j.token); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Login as normal user (user1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "description": "Restores `token` for non-admin tests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j.token) { pm.collectionVariables.set('token', j.token); }",
+                  "    if (j.id) { pm.collectionVariables.set('userId', String(j.id)); }",
+                  "    if (j.role) { pm.expect(j.role).to.be.a('string'); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Delete post as non-admin (expect 403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postId}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postId}}",
+                ""
+              ]
+            },
+            "description": "Use a `postId` you do not own or any post as non-admin \u2014 API allows DELETE only for admin."
+          },
+          "response": []
+        },
+        {
+          "name": "6.4 Get private post as other user (expect 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Token {{tokenUser2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/{{postIdPrivate}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "{{postIdPrivate}}",
+                ""
+              ]
+            },
+            "description": "User 2 must not see user1 private post."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Errors and edge cases",
+      "description": "",
+      "item": [
+        {
+          "name": "7.1 Login invalid password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"wrongpassword\"\n}"
+            },
+            "description": "Expect 401."
+          },
+          "response": []
+        },
+        {
+          "name": "7.2 Protected without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/protected/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "protected",
+                ""
+              ]
+            },
+            "description": "Expect 401 or 403 from DRF."
+          },
+          "response": []
+        },
+        {
+          "name": "7.3 Create post without auth",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hello Connectly\",\n  \"content\": \"My first public post\",\n  \"post_type\": \"text\",\n  \"metadata\": {},\n  \"privacy\": \"public\"\n}"
+            },
+            "description": "Expect 401."
+          },
+          "response": []
+        },
+        {
+          "name": "7.4 Get non-existent post",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/999999/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "999999",
+                ""
+              ]
+            },
+            "description": "Expect 404."
+          },
+          "response": []
+        },
+        {
+          "name": "7.5 Comment on missing post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Token {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/posts/999999/comment/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "posts",
+                "999999",
+                "comment",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"x\"\n}"
+            },
+            "description": "Expect 404 error key."
+          },
+          "response": []
+        },
+        {
+          "name": "7.6 Feed invalid page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?page=-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "-1"
+                }
+              ]
+            },
+            "description": "Expect 400."
+          },
+          "response": []
+        },
+        {
+          "name": "7.7 Feed invalid page_size",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/feed/?page_size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "feed",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "Expect 400 (max 50)."
+          },
+          "response": []
+        },
+        {
+          "name": "7.8 OAuth missing id_token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/auth/google/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "auth",
+                "google",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "description": "Expect 400."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
